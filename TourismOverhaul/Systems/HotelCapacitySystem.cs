@@ -109,7 +109,7 @@ namespace TourismOverhaul.Systems
                 m_BuildingData = GetComponentLookup<BuildingData>(isReadOnly: true),
                 m_PropertyData = GetComponentLookup<BuildingPropertyData>(isReadOnly: true),
                 m_SpawnableData = GetComponentLookup<SpawnableBuildingData>(isReadOnly: true),
-                m_SignatureData = GetComponentLookup<SignatureBuildingData>(isReadOnly: true),
+                m_PlaceableZonedData = GetComponentLookup<PlaceableZonedBuildingData>(isReadOnly: true),
             };
             m_Renters = GetBufferLookup<Renter>(isReadOnly: true);
             m_TouristHouseholds = GetComponentLookup<TouristHousehold>(isReadOnly: true);
@@ -608,7 +608,7 @@ namespace TourismOverhaul.Systems
                     return 0;
                 }
 
-                // Signature buildings are hand-authored and excluded by request.
+                // Signature and other placeable zoned buildings are hand-placed and excluded by request.
                 if (!signature)
                 {
                     roomCount *= m_Multiplier;
@@ -715,7 +715,7 @@ namespace TourismOverhaul.Systems
             [ReadOnly] public ComponentLookup<BuildingData> m_BuildingData;
             [ReadOnly] public ComponentLookup<BuildingPropertyData> m_PropertyData;
             [ReadOnly] public ComponentLookup<SpawnableBuildingData> m_SpawnableData;
-            [ReadOnly] public ComponentLookup<SignatureBuildingData> m_SignatureData;
+            [ReadOnly] public ComponentLookup<PlaceableZonedBuildingData> m_PlaceableZonedData;
 
             /// <summary>
             /// The vanilla room count of the building a lodging company rents, and whether it is a
@@ -743,7 +743,10 @@ namespace TourismOverhaul.Systems
                 }
 
                 roomCount = LodgingProviderSystem.GetRoomCount(building.m_LotSize, spawnable.m_Level, property);
-                signature = m_SignatureData.HasComponent(prefab);
+                // Since game 1.7 every signature building is also a placeable zoned building, and
+                // placeable zoned buildings that are not signatures exist too. Both are placed by
+                // hand rather than grown from a zone, so the wider marker is the right test.
+                signature = m_PlaceableZonedData.HasComponent(prefab);
                 return true;
             }
         }
@@ -755,7 +758,7 @@ namespace TourismOverhaul.Systems
             m_Lookups.m_BuildingData.Update(this);
             m_Lookups.m_PropertyData.Update(this);
             m_Lookups.m_SpawnableData.Update(this);
-            m_Lookups.m_SignatureData.Update(this);
+            m_Lookups.m_PlaceableZonedData.Update(this);
         }
     }
 }

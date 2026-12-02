@@ -23,6 +23,7 @@ against the defects.
 | H | Hotel rooms are never released, so availability decays permanently | `HotelRoomReclaimSystem` |
 | I | Tourists never shop — needs come from household stock they do not have | `TouristShoppingSystem` |
 | J | Ordinary buildings contribute no attractiveness, so historic districts draw nobody | `HistoricAttractivenessSystem` |
+| K | Game 1.7 gives most parks and landmarks a 15-visitor capacity, so popular attractions are permanently "Too crowded" | `VisitorCapacitySystem` |
 
 Plus optional extras: a hotel room multiplier (`HotelCapacitySystem`), resident holidays
 (`ResidentTravelSystem`), three new Tourism info view rows (`TourismPanelUISystem` + the `ui`
@@ -77,27 +78,32 @@ three times the traffic before air is throttled.
 
 ### A3 — Park crowding
 
-Residents and tourists pick a park through `CitizenPathfindSetup.SetupLeisureTargetJob`, which offers
-every `LeisureProvider` of the chosen leisure type at cost 0 (`:164`) — only shops and restaurants
-get a fullness term (`:169-184`). The nearest park wins every search however packed it is, and one
-lawn was measured holding 1,487 cims.
+Before game 1.7, `CitizenPathfindSetup.SetupLeisureTargetJob` offered every park at cost 0 however
+packed it was, and one lawn was measured holding 1,487 cims; the mod closed full parks by removing
+their `LeisureProvider` tag. Game 1.7 gives every park a visitor capacity (`VisitLocationData`) and
+a `LocationVisitor` buffer, and the leisure search now adds a capacity penalty and rejects parks
+past a hard cap. It also reads the tag for leisure-district statistics and the park's info panel,
+so the mod no longer removes it.
 
-`ParkVisitorSpreadSystem` closes a park that is over its limit (lot cells ×
-**Park visitor limit**) by removing its `Game.Buildings.LeisureProvider` tag, the one per-park
-filter in that search's query (`:835`), and reopens it below three quarters. Visitors already
-inside keep their leisure — `LeisureSystem.SpendLeisure` reads the prefab's `LeisureProviderData`,
-not the tag — and nobody is removed; the crowd thins as they leave. The tag is serialized and
-not restored on load for parks, so every removed tag is put back in `PreSerialize`, on disable
-and on destroy. Inside a park, visitors on an over-full lawn re-roll their spot with the native
-re-path.
+That capacity falls back to `LeisureConfigData.m_DefaultVisitorCapacity` (15) for any prefab that
+authors none, which is sized for base-game tourism. At this mod's arrival rates a popular
+attraction was seen at 213 / 15, permanently "Too crowded". Occupancy also lowers each visit's value
+through `m_OccupancyValueCurve`. `VisitorCapacitySystem` multiplies `VisitLocationData.m_Capacity` on
+building and extension prefabs by **Attraction and park visitor capacity** (default ×10). It skips
+commercial leisure companies, whose capacity comes from `VisitLocationPerCellData` and also sets
+their price per visit, and amusement rides.
+
+`ParkVisitorSpreadSystem` still counts visitors standing in each park and marks a park over its
+limit (lot cells × **Park visitor limit**) as full, clearing it below three quarters. Inside a
+park, visitors on an over-full lawn re-roll their spot with the native re-path.
 
 Tourists also reach parks through `Attractions` leisure (30% of their rolls,
 `SelectLeisureType:524-527`), which scores every building with an `AttractivenessProvider` by
 attractiveness and never looks at `LeisureProvider`. `AttractionCrowdingSystem` covers that route:
-it damps each attraction by the visitors actually counted on site, drops a closed park to a 10%
+it damps each attraction by the visitors actually counted on site, drops a full park to a 10%
 floor, and applies the factor in a Burst job ordered after the game's `AttractionSystem`, which
-rewrites every value every 256 frames. The park system also re-closes parks within 16 frames of a
-save rather than on its next 512-frame pass.
+rewrites every value every 256 frames. The 1.7 attraction search still has no capacity term of its
+own, so this route remains the mod's.
 
 Deciding who is standing in a park is a lane fact (`CreatureLaneFlags.Hangaround | EndReached`):
 `ResidentFlags.Arrived` is never set for group members, and `Divert` is removed on arrival.
@@ -370,9 +376,11 @@ allowing 1,050, so wallets emptied in under an in-game day and visitors were evi
 mechanic cannot express itself, so a vanilla default would ship a feature that does not work. The
 slider returns it to 100% for anyone who wants the base game's economics.
 
-The lever is `ServiceCompanyData.m_ServiceConsuming`, which `LeisureSystem:102` divides by
-`kUpdateInterval` to get the units a visit takes, and `:125` multiplies by market price to get the
-charge — the same derived-output relationship as lodging. Note `EconomyUtils:548-551` clamps the
+Since game 1.7 the lever is `LeisureConfigData.m_BreakEvenOccupancy`. A visit takes production per
+day ÷ (visitor capacity × break-even occupancy), spread over the day
+(`LeisureUtils.TryGetServiceUsePerDay`), so dividing that one value by the cost factor scales every
+visit's charge by exactly that factor. Up to 1.6 the lever was `ServiceCompanyData.m_ServiceConsuming`,
+which 1.7 no longer reads. Note `EconomyUtils:548-551` clamps the
 surge multiplier to `[0.7, 1.3]`, so venue capacity can never move a price more than ±30% and is not
 a pricing lever despite looking like one.
 

@@ -155,16 +155,18 @@ and the crowds in the park thin out because there is somewhere else worth going.
 
 How keenly they shop is adjustable, and can be turned off entirely.
 
-## Parks stop turning into one solid crowd
+## Parks and attractions sized for real tourism
 
-In the base game a park never turns anyone away. Every resident and tourist heading for a park
-picks the nearest one, however packed it already is, so a popular park fills with a wall of cims
-while others nearby sit empty.
+Since game version 1.7, every park and landmark has a visitor capacity, and most can hold only
+15 visitors. That suits the base game's trickle of tourists, but with the visitors this mod brings
+a popular attraction fills ten times over. It shows "Too crowded" all the time, every visit there
+counts for less, and new visitors get turned away. Parks, landmarks and other city leisure
+buildings now hold ten times as many. This is a slider.
 
-A full park is now passed over and visitors head for the next one instead. Nobody already there
-is moved out or hidden — the crowd thins as they finish and go home, and the park reopens. Inside
-a park, visitors spread off an over-full patch of lawn to other spots. The limit is a slider,
-scaled to each park's size.
+The game already steers ordinary park trips away from full parks. Sightseeing tourists are steered
+by appeal alone, so a full park or attraction also loses most of its pull for them until it thins
+out. Inside a park, visitors spread off an over-full patch of lawn to other spots instead of
+freezing in one pile.
 
 ## Historic districts draw visitors
 
@@ -256,24 +258,28 @@ Source, full technical writeup and issue tracker: https://github.com/Meapy/CS2-T
   <Tag Value="Code Mod" />
 
   <ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-tourism-overhaul-fix-tourism.1937099/" />
-  <ModVersion Value="2.1.0" />
-  <GameVersion Value="1.6.*" />
+  <ModVersion Value="2.2.0" />
+  <GameVersion Value="1.7.*" />
 
   <!--
     This version's notes only. Paradox publishes this field verbatim against each version, so
     accumulating history here republishes every past release with every upload. The full record
     belongs in CHANGELOG.md.
   -->
-  <ChangeLog>2.1.0
-Fixed leisure venues getting stronger every time you loaded a save without restarting the game. Each load in the same session multiplied their capacity again: after three loads it was 64 times normal instead of 4, visits cost almost nothing, and land value next to bars and other leisure venues shot up. That is why some players saw runaway land value and others did not. Capacity now stays at the setting however many times you load. Hotel capacity had the same problem when the room multiplier is raised, and is fixed too. A city that was already affected settles back to normal by itself after one load with this version.
+  <ChangeLog>2.2.0
+Updated for game version 1.7.
 
-Fixed an error that could stop a save while writing the tourist spending figures (a NullReferenceException in the game's save writer). The figures are now saved in a way that avoids it, and your existing figures carry over.
+Fixed a crash on 1.7 ("Field not found: LeisureSeekerCooldown.m_SimulationFrame") that stopped the park visitor system every time it ran.
 
-The "/mo." tourist arrivals figure now survives a reload instead of starting again from zero every time. Older saves start it fresh once and keep it from then on.
+The leisure venue cost setting works again. Game 1.7 changed how a visit is priced, and the mod's old adjustment no longer had any effect, so visitors were paying full price and running out of money early. The setting now adjusts the new pricing instead. It also works smoothly all the way down now; it no longer stops having an effect below about 10%.
 
-Reset to defaults now puts the leisure capacity back to its actual default.
+Full parks are now handled by the game itself. Version 1.7 sends visitors away from a park that is full, so the mod no longer closes parks. Closing them hid a full park from the new leisure district statistics and from its own park management panel. Visitors still spread out across a park's lawns, and a full park still loses its pull for sightseeing tourists, which the game does not handle yet.
 
-Thanks to the player who reported the reload problem with such careful measurements.
+New setting: attraction and park visitor capacity. Version 1.7 lets most parks and landmarks hold only 15 visitors, which suits the base game's few tourists but not this mod's, so popular attractions showed "Too crowded" all the time and visits there counted for less. They now hold ten times as many by default. Shops, restaurants and amusement rides are unchanged.
+
+Tourists can now walk to a hotel close to where they arrive, as the game itself now allows.
+
+Hand-placed zoned buildings added in 1.7 are treated like signature buildings and keep their own room count.
   </ChangeLog>
 
   <ExternalLink Type="github" Url="https://github.com/Meapy/CS2-TourismOverhaul" />

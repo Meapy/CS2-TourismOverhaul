@@ -730,7 +730,10 @@ namespace TourismOverhaul.Systems
                     m_MaxSpeed = 277.77777f,
                     m_WalkSpeed = 1.6666667f,
                     m_Weights = new PathfindWeights(0.1f, 0.1f, 0.1f, 0.2f),
-                    m_Methods = PathMethod.PublicTransportDay | PathMethod.Taxi | PathMethod.PublicTransportNight,
+                    // Pedestrian added in game 1.7 (TouristFindTargetSystem), so a hotel within
+                    // walking distance is reachable without a stop or a taxi.
+                    m_Methods = PathMethod.Pedestrian | PathMethod.PublicTransportDay | PathMethod.Taxi
+                        | PathMethod.PublicTransportNight,
                     m_TaxiIgnoredRules = Game.Vehicles.VehicleUtils.GetIgnoredPathfindRulesTaxiDefaults(),
                     m_PathfindFlags = PathfindFlags.IgnoreFlow | PathfindFlags.Simplified | PathfindFlags.IgnorePath
                 };

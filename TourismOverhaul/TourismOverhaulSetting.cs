@@ -101,6 +101,19 @@ namespace TourismOverhaul
         [SettingsUISection(SectionMain, GroupDemand)]
         public float MaxParkVisitorsPerCell { get; set; } = 1f;
 
+        /// <summary>
+        /// Multiplier on the visitor capacity game 1.7 gives parks, landmarks and other city-owned
+        /// leisure buildings. Most fall back to the game's default of 15, sized for base-game
+        /// tourism; at this mod's arrival rates a popular attraction holds over ten times that and
+        /// reads as permanently "Too crowded". See VisitorCapacitySystem.
+        ///
+        /// Defaulted here as well as in SetDefaults, so an upgrade from a build without it gets
+        /// the intended value rather than zero.
+        /// </summary>
+        [SettingsUISlider(min = 1f, max = 30f, step = 1f, unit = "integer")]
+        [SettingsUISection(SectionMain, GroupDemand)]
+        public int VisitorCapacityMultiplier { get; set; } = 10;
+
         /// <summary>Upper bound on tourist citizens.</summary>
         [SettingsUISlider(min = 1500f, max = 100000f, step = 500f, unit = "integer")]
         [SettingsUISection(SectionMain, GroupDemand)]
@@ -519,6 +532,7 @@ namespace TourismOverhaul
             ParkVisitorSpacingMetres = 4f;
             MaxParkVisitorMovesPerUpdate = 256;
             MaxParkVisitorsPerCell = 1f;
+            VisitorCapacityMultiplier = 10;
             HotelRoomDemandOccupancy = 80;
             ReplaceNativeSpawner = true;
 
