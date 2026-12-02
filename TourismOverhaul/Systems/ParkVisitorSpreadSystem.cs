@@ -18,33 +18,26 @@ using Random = Unity.Mathematics.Random;
 namespace TourismOverhaul.Systems
 {
     /// <summary>
-    /// Stops too many visitors choosing the same park, and spreads the ones inside across its lawns.
+    /// Counts visitors at each park, marks parks over their limit, and spreads the visitors inside
+    /// across its lawns.
     ///
-    /// THE UNDERLYING DEFECT
+    /// LEISURE TRIPS: NATIVE SINCE GAME 1.7
     ///
-    /// Residents and tourists alike pick a leisure type in LeisureSystem.SelectLeisureType
-    /// (:521-559) and then a destination through CitizenPathfindSetup.SetupLeisureTargetJob, which
-    /// offers every LeisureProvider of that type at cost 0 (:164). Only shops and restaurants get a
-    /// fullness term (:169-184). So the nearest park wins every search however packed it is — a
-    /// single lawn was measured holding 1,487 visitors.
+    /// Before 1.7, CitizenPathfindSetup.SetupLeisureTargetJob offered every park at cost 0 however
+    /// packed it was, and this system closed full parks by removing their LeisureProvider tag. 1.7
+    /// gives every park a visitor capacity (VisitLocationData) and a LocationVisitor buffer, and the
+    /// leisure search now adds a capacity penalty and rejects a park past its hard cap
+    /// (LeisurePathfindParametersData.m_CapacityHardCapMultiplier). It also reads the tag for the
+    /// new leisure-district statistics and the park's own info-panel sections, so removing it would
+    /// now hide a full park from those. The tag is therefore never touched any more; ReopenAll only
+    /// puts back a tag a pre-1.7 build may have left missing.
     ///
-    /// Tourists also reach parks by a second route this gate does not cover: 30% of their leisure
-    /// is Attractions (SelectLeisureType:524-527), scored by attractiveness over every building
-    /// with an AttractivenessProvider (CitizenPathfindSetup:853). AttractionCrowdingSystem closes
-    /// that one, using the on-site counts this system publishes and IsClosed.
+    /// ATTRACTIONS: STILL OURS
     ///
-    /// THE FIX
-    ///
-    /// The one per-park lever in that search is its candidate query, which is simply "has
-    /// Game.Buildings.LeisureProvider" (CitizenPathfindSetup:835). A park over its visitor limit has
-    /// the tag removed, so new leisure trips pick somewhere else; once it has thinned below 75% of
-    /// the limit the tag goes back. Nobody is removed or hidden — the crowd drains as visitors
-    /// finish and leave in the ordinary way.
-    ///
-    /// The tag is serialized and RequiredComponentSystem:1120-1128 only restores it for companies,
-    /// not parks, so a save written while a park is gated would keep it gated for good. Every tag
-    /// is therefore put back in PreSerialize, on disable and on destroy; the next update re-gates
-    /// whatever is still full. No save ever contains a gated park.
+    /// Tourists also reach parks through LeisureType.Attractions, scored by attractiveness over
+    /// every building with an AttractivenessProvider (CitizenPathfindSetup.SetupAttractionJob). That
+    /// search still has no capacity term in 1.7, so AttractionCrowdingSystem damps it, using the
+    /// on-site counts this system publishes and IsClosed (over the limit, clearing below 75% of it).
     ///
     /// Inside a park, a visitor on an over-full lawn re-rolls its spot (PathFlags.Obsolete, as
     /// ReachTarget:2241-2242 does — FindNewPath keeps the same target building), and settled
@@ -59,7 +52,7 @@ namespace TourismOverhaul.Systems
     /// (:862-864). Only Resident and HumanCurrentLane are dependable. Derivations, including the
     /// wrong turns, are in docs/SESSION-NOTES.md.
     /// </summary>
-    public partial class ParkVisitorSpreadSystem : GameSystemBase, Game.Serialization.IPreSerialize
+    public partial class ParkVisitorSpreadSystem : GameSystemBase
     {
         private const int kMinimumSpotCapacity = 6;
         private const int kMaximumSpotCapacity = 400;
@@ -113,7 +106,7 @@ namespace TourismOverhaul.Systems
         private NativeArray<int> m_Counters;
         private NativeHashMap<Entity, int> m_ParkOccupancy;
 
-        /// <summary>Parks whose LeisureProvider tag this system has removed. The only copy.</summary>
+        /// <summary>Parks currently over their visitor limit. Read by AttractionCrowdingSystem.</summary>
         private readonly HashSet<Entity> m_Gated = new HashSet<Entity>();
 
         private int m_UpdatesSinceLog;
@@ -133,17 +126,11 @@ namespace TourismOverhaul.Systems
         /// </summary>
         private readonly Dictionary<Entity, int> m_OnSite = new Dictionary<Entity, int>();
 
-        /// <summary>
-        /// Set by PreSerialize. The game has no post-save hook, so without this every closed park
-        /// would stay open to new trips until the next full pass — up to 512 frames after each save.
-        /// </summary>
-        private bool m_RegatePending;
-
         private int m_Pass;
 
         /// <summary>
-        /// The system wakes every 16 frames so it can re-close parks promptly after a save, but does
-        /// its real work only every 32nd wake: 512 frames, 512 times an in-game day.
+        /// The system wakes every 16 frames but does its real work only every 32nd wake: 512 frames,
+        /// 512 times an in-game day.
         /// </summary>
         private const int kPassesPerRun = 32;
 
@@ -153,7 +140,7 @@ namespace TourismOverhaul.Systems
         internal bool TryGetVisitorsOnSite(Entity building, out int visitors) =>
             m_OnSite.TryGetValue(building, out visitors);
 
-        /// <summary>Whether this park is currently closed to new leisure trips.</summary>
+        /// <summary>Whether this park is currently over its visitor limit.</summary>
         internal bool IsClosed(Entity park) => m_Gated.Contains(park);
 
         /// <summary>The last count and apply jobs, which fill m_Counters and m_ParkOccupancy.</summary>
@@ -211,26 +198,12 @@ namespace TourismOverhaul.Systems
         {
             base.OnGameLoadingComplete(purpose, mode);
 
-            // A new world: last session's entities mean nothing, and the save is clean because
-            // PreSerialize reopened everything before it was written. The occupancy map must go
-            // too — its keys name entities in the old world, and Gate reads them on the next update.
+            // A new world: last session's entities mean nothing. The occupancy map must go too —
+            // its keys name entities in the old world, and Gate reads them on the next update.
             CompleteDependency();
             m_Gated.Clear();
             m_ParkOccupancy.Clear();
             m_OnSite.Clear();
-            m_RegatePending = false;
-        }
-
-        /// <summary>Puts every removed tag back before the game writes the save. See the class doc.</summary>
-        public void PreSerialize(Colossal.Serialization.Entities.Context context)
-        {
-            CompleteDependency();
-
-            // Logged unconditionally: this is the one step whose failure would outlive the mod,
-            // so it should be visible in every log that contains a save.
-            Mod.Log.Info($"Park gate: reopened {m_Gated.Count} park(s) before saving.");
-            m_RegatePending = m_Gated.Count > 0;
-            ReopenAll();
         }
 
         protected override void OnUpdate()
@@ -238,18 +211,6 @@ namespace TourismOverhaul.Systems
             TourismOverhaulSetting settings = Mod.Settings;
             bool spread = settings != null && settings.SpreadParkVisitors;
             float perCell = settings != null ? math.max(0.1f, settings.MaxParkVisitorsPerCell) : 1f;
-
-            // A save just reopened every closed park; close the full ones again straight away.
-            if (m_RegatePending)
-            {
-                m_RegatePending = false;
-
-                if (spread)
-                {
-                    m_LastJob.Complete();
-                    Gate(perCell);
-                }
-            }
 
             if (++m_Pass < kPassesPerRun)
             {
@@ -262,7 +223,7 @@ namespace TourismOverhaul.Systems
             Snapshot();
 
             // The counts are also what AttractionCrowdingSystem damps attractions by, so they are
-            // taken whenever either feature is on; closing parks and moving visitors need this one.
+            // taken whenever either feature is on; marking full parks and moving visitors need this one.
             m_Ran = settings != null && (spread || settings.EnableAttractionCrowding)
                 && !m_Query.IsEmptyIgnoreFilter;
 
@@ -276,7 +237,6 @@ namespace TourismOverhaul.Systems
                 return;
             }
 
-            // Structural changes first: they invalidate type handles, so they must precede the jobs.
             if (spread)
             {
                 Gate(perCell);
@@ -340,9 +300,11 @@ namespace TourismOverhaul.Systems
         }
 
         /// <summary>
-        /// Closes parks over their limit to new leisure trips and reopens ones that have thinned,
-        /// from last update's counts. Parks number in the hundreds, so a main-thread pass over
-        /// them every 512 frames is cheap.
+        /// Marks parks over their limit as full, and clears ones that have thinned, from last
+        /// update's counts. Since game 1.7 this no longer touches the park: the native leisure
+        /// search applies its own capacity penalty and hard cap, so the mark only steers the
+        /// attractions route (AttractionCrowdingSystem), which still has no capacity term.
+        /// Parks number in the hundreds, so a main-thread pass every 512 frames is cheap.
         /// </summary>
         private void Gate(float perCell)
         {
@@ -360,10 +322,8 @@ namespace TourismOverhaul.Systems
                 // park bulldozed since last update, or a destination that is not a park at all.
                 if (!m_Gated.Contains(park) && EntityManager.Exists(park)
                     && EntityManager.HasComponent<Game.Buildings.Park>(park)
-                    && EntityManager.HasComponent<Game.Buildings.LeisureProvider>(park)
                     && visitors > Limit(park, perCell))
                 {
-                    EntityManager.RemoveComponent<Game.Buildings.LeisureProvider>(park);
                     m_Gated.Add(park);
                 }
             }
@@ -379,13 +339,7 @@ namespace TourismOverhaul.Systems
 
                 m_ParkOccupancy.TryGetValue(park, out int visitors);
 
-                if (visitors >= Limit(park, perCell) * kReopenFraction)
-                {
-                    return false;
-                }
-
-                EntityManager.AddComponent<Game.Buildings.LeisureProvider>(park);
-                return true;
+                return visitors < Limit(park, perCell) * kReopenFraction;
             });
         }
 
@@ -422,19 +376,29 @@ namespace TourismOverhaul.Systems
             return math.max(kMinimumSpotCapacity, (int)(lot.x * lot.y * perCell));
         }
 
-        /// <summary>Puts back every tag this system removed. Safe to call at any time.</summary>
+        /// <summary>
+        /// Clears every full mark. Also puts back any LeisureProvider tag still missing from a park
+        /// this system marked, in case a city was saved by a pre-1.7 build mid-gate and the tag
+        /// never came back. Safe to call at any time.
+        /// </summary>
         private void ReopenAll()
         {
             foreach (Entity park in m_Gated)
             {
-                if (EntityManager.Exists(park)
-                    && !EntityManager.HasComponent<Game.Buildings.LeisureProvider>(park))
-                {
-                    EntityManager.AddComponent<Game.Buildings.LeisureProvider>(park);
-                }
+                RestoreLeisureTag(park);
             }
 
             m_Gated.Clear();
+        }
+
+        private void RestoreLeisureTag(Entity park)
+        {
+            if (EntityManager.Exists(park)
+                && EntityManager.HasComponent<Game.Buildings.Park>(park)
+                && !EntityManager.HasComponent<Game.Buildings.LeisureProvider>(park))
+            {
+                EntityManager.AddComponent<Game.Buildings.LeisureProvider>(park);
+            }
         }
 
         /// <summary>
@@ -468,9 +432,10 @@ namespace TourismOverhaul.Systems
 
         /// <summary>
         /// Where leisure trips are going, by the type of the building each citizen is headed for,
-        /// and how many searches came back empty. This is what shows whether a closed park's
+        /// and how many searches came back empty. This is what shows whether a full park's
         /// visitors went to another park, chose other leisure, or stayed home: a search that finds
-        /// no open destination drops the trip and sets LeisureSeekerCooldown (LeisureSystem:414-425).
+        /// no open destination drops the trip and stamps LeisureSeekerCooldown.m_EndFrame
+        /// (LeisureSystem, game 1.7).
         ///
         /// Diagnostic only, and only 32 times a day, so a main-thread pass is proportionate.
         /// </summary>
@@ -523,7 +488,7 @@ namespace TourismOverhaul.Systems
             }
 
             line.Append($" non-leisure destination {elsewhere}, still searching {searching};"
-                + $" {toClosedPark} bound for a closed park (chosen before it closed);"
+                + $" {toClosedPark} bound for a park over its limit;"
                 + $" {ActiveCooldowns()} citizens found nowhere open in the last"
                 + $" {Game.Simulation.CitizenBehaviorSystem.kLeisureSeekerCooldownFrames} frames.");
 
@@ -531,15 +496,16 @@ namespace TourismOverhaul.Systems
         }
 
         /// <summary>
-        /// Cooldowns still in force. The component is removed only when a later search succeeds
-        /// (LeisureSystem:404) and never on expiry — CitizenBehaviorSystem:456 just compares frames —
-        /// and it is serialized, so counting the component counts every failed search in the save's
-        /// history. Only those stamped within the window are citizens actually being held back.
+        /// Cooldowns still in force. Since game 1.7 every citizen carries the component
+        /// (CitizenPrefab, RequiredComponentSystem) and it is never removed; a failed leisure
+        /// search or trip stamps m_EndFrame = now + kLeisureSeekerCooldownFrames (LeisureSystem,
+        /// TripNeededSystem) and CitizenBehaviorSystem.DoLeisure holds the citizen back while
+        /// now &lt; m_EndFrame. Counting the component would count the whole population, so only
+        /// unexpired stamps are citizens actually being held back.
         /// </summary>
         private int ActiveCooldowns()
         {
             uint now = m_Simulation.frameIndex;
-            uint window = Game.Simulation.CitizenBehaviorSystem.kLeisureSeekerCooldownFrames;
 
             NativeArray<LeisureSeekerCooldown> cooldowns =
                 m_CooldownQuery.ToComponentDataArray<LeisureSeekerCooldown>(Allocator.Temp);
@@ -548,7 +514,7 @@ namespace TourismOverhaul.Systems
 
             for (int i = 0; i < cooldowns.Length; i++)
             {
-                active += now < cooldowns[i].m_SimulationFrame + window ? 1 : 0;
+                active += now < cooldowns[i].m_EndFrame ? 1 : 0;
             }
 
             cooldowns.Dispose();
@@ -576,7 +542,7 @@ namespace TourismOverhaul.Systems
                 + $"{m_Counters[Counter.OnFullSpots]} on full spots, "
                 + $"{m_Counters[Counter.Relocated]} relocated, "
                 + $"busiest spot {m_Counters[Counter.WorstOccupancy]}; "
-                + $"{m_Gated.Count} park(s) closed to new visitors, busiest park {m_BusiestPark}.";
+                + $"{m_Gated.Count} park(s) over their limit, busiest park {m_BusiestPark}.";
         }
 
         /// <summary>The type handles both jobs need, so the chunk setup is written once.</summary>

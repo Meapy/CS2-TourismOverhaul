@@ -214,7 +214,8 @@ namespace TourismOverhaul
             // one: For() falls back to English for any key past the end of a locale's array.
             nameof(TourismOverhaulSetting.SpreadParkVisitors),
             nameof(TourismOverhaulSetting.AttractionCrowdTolerance),
-            nameof(TourismOverhaulSetting.MaxParkVisitorsPerCell)
+            nameof(TourismOverhaulSetting.MaxParkVisitorsPerCell),
+            nameof(TourismOverhaulSetting.VisitorCapacityMultiplier)
         };
 
         private static readonly Dictionary<string, string[]> Labels =

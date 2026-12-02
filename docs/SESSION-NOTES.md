@@ -1135,3 +1135,31 @@ one of them under 90% stock — and the third showed 1.
 That pattern — the flag on, its condition false — briefly looked like the game re-adding the icon
 after the cap had acted, and a design built on that reading would have been wrong. Before inferring a
 mechanism from a snapshot of a flag, check how often the flag is actually re-evaluated.
+
+## Game 1.7 (2026-12-02): what moved under the mod
+
+Decompiled 1.7.0f1 to `F:\CS2Decompiled_1.7.0f1`, beside the 1.6 tree in `F:\CS2Decompiled`.
+`diff -rq` between them, intersected with the type names the mod mentions, gave the 65 files worth
+reading. The build caught only one of the breaks. Two of the others compiled and quietly did nothing.
+
+- **`LeisureSeekerCooldown.m_SimulationFrame` became `m_EndFrame`** and changed meaning (failure
+  frame → expiry frame). It is now on every citizen (`CitizenPrefab`, `RequiredComponentSystem`) and
+  never removed, so counting the component counts the population.
+- **`ServiceCompanyData.m_ServiceConsuming` is dead.** Its prefab tooltip says so. A visit now uses
+  production per day / (capacity × `LeisureConfigData.m_BreakEvenOccupancy`) per day
+  (`LeisureUtils.TryGetServiceUsePerDay`), randomly rounded. That compiled fine and made
+  `LeisureCostPercent` a no-op: the dangerous kind of break.
+- **The leisure search has native capacity now**: `VisitLocationData.m_Capacity` per provider,
+  occupancy from the `LocationVisitor` buffer plus inbound reservations, a lerped penalty and a hard
+  cap (`LeisurePathfindParametersData`). `SetupAttractionJob` is unchanged and still has none.
+- **`LeisureProvider` is read by much more than the search**: leisure-district stats, the
+  park-management and park-visitor info sections, building traits, colours. Removing it as a gate is
+  no longer side-effect free.
+- **Signature buildings are now a subset of `PlaceableZonedBuilding`.** `SignatureBuilding` adds one
+  if missing. Test `PlaceableZonedBuildingData` for "placed by hand".
+- **Online shopping** (`ResourceBuyerSystem.IsOnlineShopping`) applies to any citizen buyer,
+  tourists included, with odds falling as the city grows. Money still reaches the shop, but the
+  tourist never walks there. Not addressed yet.
+- Unchanged and safe: `TouristSpawnSystem`, `LodgingProviderSystem`, `HotelReserveJob`,
+  `CommercialDemandSystem`, `ResidentAISystem.TryEnterVehicle`/`ReturnHome`/`ReachTarget`.
+  `TouristFindTargetSystem` only gained `PathMethod.Pedestrian`; its zero origin radius remains.

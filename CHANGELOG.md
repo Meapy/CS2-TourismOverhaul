@@ -7,6 +7,54 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.2.0] — 2026-12-02
+
+Updated for game version 1.7.0f1.
+
+### Fixed
+
+- **Crash on 1.7: `MissingFieldException: Game.Citizens.LeisureSeekerCooldown.m_SimulationFrame`**
+  in `ParkVisitorSpreadSystem`. 1.7 renamed the field to `m_EndFrame` and changed its meaning from
+  "frame the search failed" to "frame the cooldown ends". Every citizen also carries the component
+  now. The diagnostic count of citizens held back is now `now < m_EndFrame`.
+- **Leisure venue cost had no effect on 1.7.** 1.7 charges a visit as production per day ÷
+  (visitor capacity × `LeisureConfigData.m_BreakEvenOccupancy`) and no longer reads
+  `ServiceCompanyData.m_ServiceConsuming`, which the mod was scaling. The setting now scales
+  `m_BreakEvenOccupancy` (base × 100 / percent, never compounding across loads). The authored
+  `m_ServiceConsuming` is put back. 1.7 rounds per-visit use randomly rather than flooring it at
+  one unit, so the old "no effect below about 10%" limit is gone.
+
+### Added
+
+- **Attraction and park visitor capacity** (`VisitorCapacityMultiplier`, default ×10). 1.7 gives
+  every park and city leisure building a visitor capacity, and most fall back to
+  `LeisureConfigData.m_DefaultVisitorCapacity` (15), sized for base-game tourism. At this mod's
+  arrival rates a popular attraction was seen at 213 / 15, permanently "Too crowded". Occupancy
+  also lowers each visit's value (`m_OccupancyValueCurve`, so reviews and leisure points), and
+  past the hard cap the leisure search rejects the building. `VisitorCapacitySystem` scales
+  `VisitLocationData.m_Capacity` on building and extension prefabs (authored × factor, never
+  compounding across loads). Commercial leisure companies are left alone: their capacity comes
+  from `VisitLocationPerCellData` and also sets their price per visit. Amusement rides are left
+  alone too.
+
+### Changed
+
+- **The park gate is retired in favour of 1.7's own capacity.** 1.7 gives every park a visitor
+  capacity and a `LocationVisitor` buffer. The leisure search now adds a capacity penalty and
+  rejects parks past a hard cap. 1.7 also reads the `LeisureProvider` tag for leisure-district
+  statistics and the park's info-panel sections, so removing it from full parks (the old gate)
+  now hid them from both. The mod no longer removes the tag; it only puts back any tag an older
+  build left missing. `ParkVisitorSpreadSystem` still counts visitors, still marks parks over their
+  limit for `AttractionCrowdingSystem` (the 1.7 attraction search still has no capacity term), and
+  still spreads visitors across lawns. The save-time `PreSerialize` hook is gone.
+- **Tourist target search adds `PathMethod.Pedestrian`**, matching 1.7's `TouristFindTargetSystem`.
+  The replacement is still needed: 1.7 still builds the origin with a zero search radius.
+- **Hotel capacity treats every placeable zoned building as hand-placed.** 1.7 makes every
+  signature building a `PlaceableZonedBuilding`, and adds placeable zoned buildings that are not
+  signatures. The room multiplier now skips `PlaceableZonedBuildingData`, not only
+  `SignatureBuildingData`.
+- `GameVersion` in the publish configuration is now `1.7.*`.
+
 ## [2.1.0] — 2026-11-25
 
 ### Fixed

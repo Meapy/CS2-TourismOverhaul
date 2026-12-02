@@ -10,6 +10,16 @@ namespace TourismOverhaul.Systems
     /// <summary>
     /// Makes leisure venues affordable, by scaling what a visit consumes.
     ///
+    /// GAME 1.7
+    ///
+    /// 1.7 rewrote how a visit is charged, and the history below describes the 1.6 formula. A visit
+    /// now takes production per day / (visitor capacity x LeisureConfigData.m_BreakEvenOccupancy),
+    /// spread over the day (LeisureUtils.TryGetServiceUsePerDay), and m_ServiceConsuming is unused.
+    /// The cost setting therefore scales m_BreakEvenOccupancy (ApplyVisitCost). Tourists still skip
+    /// the leisure cooldown (CitizenBehaviorSystem.DoLeisure), so the overspend it answers remains.
+    /// Use is rounded randomly rather than floored at one unit, so the low-end floor described
+    /// under "Note the floor" no longer applies.
+    ///
     /// WHY LEISURE DOMINATES TOURIST SPENDING
     ///
     /// LeisureSystem:102 and :125 charge a visit as
@@ -125,9 +135,17 @@ namespace TourismOverhaul.Systems
                 ComponentType.ReadOnly<PrefabRef>(),
                 ComponentType.Exclude<Game.Common.Deleted>(),
                 ComponentType.Exclude<Game.Tools.Temp>());
+
+            m_LeisureConfigQuery = GetEntityQuery(ComponentType.ReadWrite<LeisureConfigData>());
         }
 
         private EntityQuery m_CompanyQuery;
+
+        private EntityQuery m_LeisureConfigQuery;
+
+        /// <summary>The game's own break-even occupancy, and the value this system last wrote.</summary>
+        private float m_AuthoredBreakEven;
+        private float m_WrittenBreakEven;
 
         protected override void OnDestroy()
         {
@@ -312,14 +330,10 @@ namespace TourismOverhaul.Systems
 
                     data.m_MaxService = (int)math.min((long)authored.x * multiplier, int.MaxValue);
 
-                    // Consumption per visit, which is what the charge is derived from. Floored at 1
-                    // so a venue never serves for nothing; the game floors the per-visit amount at
-                    // 1 anyway once this drops below kUpdateInterval.
-                    if (authored.y > 0)
-                    {
-                        data.m_ServiceConsuming =
-                            (int)math.max(1L, (long)authored.y * costPercent / 100L);
-                    }
+                    // Game 1.7 no longer reads m_ServiceConsuming (its prefab tooltip says so); the
+                    // visit cost is set through LeisureConfigData below. Put back the authored
+                    // value, in case an earlier build of this mod scaled it this session.
+                    data.m_ServiceConsuming = authored.y;
 
                     EntityManager.SetComponentData(prefab, data);
                     m_Authored[prefab] = new int4(authored, data.m_MaxService, data.m_ServiceConsuming);
@@ -331,13 +345,59 @@ namespace TourismOverhaul.Systems
                 prefabs.Dispose();
             }
 
+            bool costApplied = ApplyVisitCost(costPercent, out float breakEven);
+
             m_AppliedMultiplier = multiplier;
             m_AppliedCostPercent = costPercent;
             AdjustedVenues = adjusted;
 
             Mod.Log.Info(
-                $"Leisure venues: visit cost scaled to {costPercent}% of authored consumption and " +
-                $"service capacity x{multiplier}, across {adjusted} prefab(s).");
+                $"Leisure venues: service capacity x{multiplier} across {adjusted} prefab(s); visit cost " +
+                (costApplied
+                    ? $"{costPercent}% of the game's (break-even occupancy {m_AuthoredBreakEven:0.###} -> {breakEven:0.###})."
+                    : "unchanged, no LeisureConfigData found."));
+        }
+
+        /// <summary>
+        /// Scales what a visit costs. Since game 1.7, LeisureSystem charges each visit
+        /// m_ServiceUse = production per day / (visitor capacity x m_BreakEvenOccupancy), spread
+        /// over the citizen's updates in a day (LeisureUtils.TryGetServiceUsePerDay), so use and
+        /// price per visit are inversely proportional to m_BreakEvenOccupancy. Dividing it by the
+        /// cost factor scales every visit by exactly that factor. The value is read by nothing
+        /// else, so this touches only the charge and the stock check in the leisure search that
+        /// asks whether a venue can serve one more visit.
+        ///
+        /// Base x factor, like the venue fields: the authored value is held here and recognised
+        /// by the value this system last wrote, so a reload never compounds it.
+        /// </summary>
+        private bool ApplyVisitCost(int costPercent, out float breakEven)
+        {
+            breakEven = 0f;
+
+            if (m_LeisureConfigQuery.IsEmptyIgnoreFilter)
+            {
+                return false;
+            }
+
+            Entity config = m_LeisureConfigQuery.GetSingletonEntity();
+            LeisureConfigData data = EntityManager.GetComponentData<LeisureConfigData>(config);
+
+            // Ours only while it still holds exactly what was last written.
+            if (!(m_AuthoredBreakEven > 0f && data.m_BreakEvenOccupancy == m_WrittenBreakEven))
+            {
+                m_AuthoredBreakEven = data.m_BreakEvenOccupancy;
+            }
+
+            if (m_AuthoredBreakEven <= 0f)
+            {
+                return false;
+            }
+
+            data.m_BreakEvenOccupancy = m_AuthoredBreakEven * 100f / costPercent;
+            EntityManager.SetComponentData(config, data);
+            m_WrittenBreakEven = data.m_BreakEvenOccupancy;
+            breakEven = m_WrittenBreakEven;
+            return true;
         }
     }
 }

@@ -356,19 +356,34 @@ namespace TourismOverhaul
                     "Needs \"Crowded places lose their appeal\" switched on."
                 },
                 {
+                    m_Setting.GetOptionLabelLocaleID(nameof(TourismOverhaulSetting.VisitorCapacityMultiplier)),
+                    "Attraction and park visitor capacity"
+                },
+                {
+                    m_Setting.GetOptionDescLocaleID(nameof(TourismOverhaulSetting.VisitorCapacityMultiplier)),
+                    "Multiplies how many visitors parks, landmarks and other city leisure " +
+                    "buildings can hold.\n\n" +
+                    "Most of them hold only 15 in the base game, which is sized for its own " +
+                    "trickle of tourists. With the visitors this mod brings, a popular " +
+                    "attraction fills ten times over and shows \"Too crowded\" all the time, " +
+                    "which lowers what every visit is worth and turns new visitors away.\n\n" +
+                    "Shops, restaurants and amusement rides are not changed. Raise this if your " +
+                    "attractions still show \"Too crowded\"; lower it to send visitors to more " +
+                    "places."
+                },
+                {
                     m_Setting.GetOptionLabelLocaleID(nameof(TourismOverhaulSetting.MaxParkVisitorsPerCell)),
                     "Park visitor limit (per lot cell)"
                 },
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(TourismOverhaulSetting.MaxParkVisitorsPerCell)),
-                    "How many visitors a park takes, per cell of its lot, before it stops " +
-                    "accepting new ones. A 12x12 park at 1.00 is full at 144.\n\n" +
-                    "In the base game a park never turns anyone away: every resident and tourist " +
-                    "going to a park simply picks the nearest one, however packed it already is. " +
-                    "A full park is now passed over and visitors head for the next one instead. " +
-                    "Nobody already there is moved out — the crowd thins as they finish and go " +
-                    "home, and the park reopens once it is down to three quarters.\n\n" +
-                    "Lower means quieter parks and visitors spread across more of them."
+                    "How many visitors a park takes, per cell of its lot, before it counts as " +
+                    "full. A 12x12 park at 1.00 is full at 144.\n\n" +
+                    "The game now steers ordinary park trips away from full parks by itself. " +
+                    "This limit covers the other way tourists arrive, sightseeing at " +
+                    "attractions: a full park loses most of its pull until it is down to " +
+                    "three quarters.\n\n" +
+                    "Lower means quieter parks and tourists spread across more of them."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(TourismOverhaulSetting.SpreadParkVisitors)),
@@ -377,9 +392,8 @@ namespace TourismOverhaul
                 {
                     m_Setting.GetOptionDescLocaleID(nameof(TourismOverhaulSetting.SpreadParkVisitors)),
                     "Stops popular parks turning into one solid crowd.\n\n" +
-                    "Parks stop accepting new visitors once they reach the limit below, and " +
-                    "visitors inside move off an over-full patch of lawn to another spot in the " +
-                    "park. Everyone stays visible — nobody is removed."
+                    "Visitors inside a park move off an over-full patch of lawn to another " +
+                    "spot in the park. Everyone stays visible — nobody is removed."
                 },
                 {
                     m_Setting.GetOptionLabelLocaleID(nameof(TourismOverhaulSetting.HistoricBuildingAttractiveness)),
@@ -574,8 +588,6 @@ namespace TourismOverhaul
                     "prices they can run themselves broke in under a day and leave long before " +
                     "their stay is up. If your tourist numbers collapse with visitors departing " +
                     "for lack of money, this is the setting to lower.\n\n" +
-                    "Below about 10% it stops making any difference, because the game charges for " +
-                    "at least one unit per visit however cheap it gets.\n\n" +
                     "This applies to residents as well as visitors — the price belongs to the " +
                     "venue, not the customer — so your own citizens get cheaper days out too, and " +
                     "the venues earn less per visit."

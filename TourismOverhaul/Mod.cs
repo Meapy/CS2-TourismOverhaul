@@ -120,12 +120,6 @@ namespace TourismOverhaul
                 Game.Serialization.PreSerialize<CruiseVoyageSystem>,
                 Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);
 
-            // Reopens every park the visitor limit has closed, so no save is ever written with a
-            // park's LeisureProvider tag missing — the game does not restore it for parks on load.
-            updateSystem.UpdateBefore<
-                Game.Serialization.PreSerialize<ParkVisitorSpreadSystem>,
-                Game.Serialization.SerializerSystem>(SystemUpdatePhase.Serialize);
-
             // Publishes our tourism figures to the UI layer for the frontend module.
             updateSystem.UpdateAt<TourismPanelUISystem>(SystemUpdatePhase.UIUpdate);
 
@@ -156,8 +150,13 @@ namespace TourismOverhaul
             // Adds the Tourism Finance info view beside the stock Tourism one.
             updateSystem.UpdateAt<TourismFinanceViewSystem>(SystemUpdatePhase.GameSimulation);
 
-            // Gives leisure venues more service capacity, which lowers their surge pricing.
+            // Gives leisure venues more service capacity, and scales what a visit costs through the
+            // game's leisure break-even occupancy (game 1.7).
             updateSystem.UpdateAt<LeisurePricingSystem>(SystemUpdatePhase.GameSimulation);
+
+            // Scales the visitor capacity game 1.7 gives parks and city leisure buildings, sized
+            // for base-game tourism, to the volume this mod brings.
+            updateSystem.UpdateAt<VisitorCapacitySystem>(SystemUpdatePhase.GameSimulation);
 
             // Eases cities over-built by the inflated shop capacity of 2.0.1 and earlier back to real
             // capacity over ten in-game days. Started by LeisurePricingSystem's load check.

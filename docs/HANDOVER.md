@@ -21,7 +21,7 @@ jobs' observations and sends holds and releases back as requests. Keep it that w
 main-thread read of a type the frame's jobs write waits for all of them, and narrowing the wait only
 moves it to the next type.
 
-`GameVersion` in `PublishConfiguration.xml` reads `1.6.*` — check it against the build shown on the
+`GameVersion` in `PublishConfiguration.xml` reads `1.7.*` — check it against the build shown on the
 main menu before an upload, because Paradox rejects the package on a mismatch. The verb is
 `NewVersion`, run from the managed project directory so the media paths resolve.
 
