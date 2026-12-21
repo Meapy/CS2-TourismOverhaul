@@ -181,6 +181,12 @@ namespace TourismOverhaul
             updateSystem.UpdateBefore<AttractionCapacitySystem, Game.Simulation.TripNeededSystem>(
                 SystemUpdatePhase.GameSimulation);
 
+            // The same limit for a sightseeing trip that starts with a destination instead of a
+            // search, which is how every tourist without a hotel goes back to one park. The game
+            // creates the meeting in Modification1 and fills in its party in Modification2, so here
+            // each is seen once, complete, before anyone acts on it.
+            updateSystem.UpdateAt<SavedDestinationSystem>(SystemUpdatePhase.Modification3);
+
             // Keeps park visitors circulating instead of freezing on the first spot they reach,
             // which is what turns a busy park into one static pile beside the entrance.
             updateSystem.UpdateAt<ParkVisitorSpreadSystem>(SystemUpdatePhase.GameSimulation);

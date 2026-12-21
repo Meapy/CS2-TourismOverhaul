@@ -54,6 +54,9 @@ namespace TourismOverhaul.Systems
     /// target. With no room anywhere the meeting is ended, and the household goes back to
     /// sleeping, shopping and the game's other leisure.
     ///
+    /// A meeting can also start with a target, with no search to answer: that is
+    /// SavedDestinationSystem's, which checks it against the same counts.
+    ///
     /// Counts are rebuilt every 256 frames from who is there and who is on the way, and places held
     /// in between are added as they are given out, so a burst of searches cannot overshoot.
     ///
@@ -75,10 +78,12 @@ namespace TourismOverhaul.Systems
 
         private const int kRefusedFull = 0;
         private const int kRefusedAlreadyThere = 1;
-        private const int kNowhereElse = 2;
+        internal const int kNowhereElse = 2;
         private const int kFoundNothing = 3;
         private const int kNoRoute = 4;
-        private const int kStatCount = 5;
+        internal const int kSavedKept = 5;
+        internal const int kSavedMoved = 6;
+        private const int kStatCount = 7;
 
         private EntityQuery m_AttractionQuery;
         private EntityQuery m_MeetingQuery;
@@ -214,6 +219,74 @@ namespace TourismOverhaul.Systems
             m_LastJob = JobHandle.CombineDependencies(m_LastJob, reader);
         }
 
+        /// <summary>
+        /// The same list for a job that also holds places in it, and the counters for the log line.
+        /// The job has to depend on <paramref name="dependency"/> and be handed to
+        /// <see cref="AddWriter"/>.
+        /// </summary>
+        internal void GetAttractionsForWriting(out NativeList<Attraction> attractions,
+            out NativeHashMap<Entity, int> index, out NativeArray<int> stats, out JobHandle dependency)
+        {
+            GetAttractions(out attractions, out index, out dependency);
+            stats = m_Stats;
+        }
+
+        internal void AddWriter(JobHandle writer)
+        {
+            m_LastJob = writer;
+        }
+
+        /// <summary>Holds places for a party until the next rebuild counts it.</summary>
+        internal static void Hold(NativeList<Attraction> attractions, int slot, int party)
+        {
+            Attraction attraction = attractions[slot];
+            attraction.m_Visitors += party;
+            attractions[slot] = attraction;
+        }
+
+        /// <summary>
+        /// An attraction with room for the party, at odds of its appeal times its nearness to
+        /// <paramref name="near"/>, or -1. Never <paramref name="near"/> itself, nor
+        /// <paramref name="here"/>, the building the party is in.
+        /// </summary>
+        internal static int PickOther(NativeList<Attraction> attractions, ref ComponentLookup<Transform> transforms,
+            Entity near, Entity here, int party, ref Random random)
+        {
+            bool placed = transforms.TryGetComponent(near, out Transform transform);
+            float total = 0f;
+            int picked = -1;
+
+            for (int i = 0; i < attractions.Length; i++)
+            {
+                Attraction attraction = attractions[i];
+
+                // One without a transform was demolished since the last rebuild.
+                if (!attraction.m_Offered || attraction.m_Appeal <= 0
+                    || attraction.m_Building == near || attraction.m_Building == here
+                    || !attraction.HasRoom(party) || !transforms.HasComponent(attraction.m_Building))
+                {
+                    continue;
+                }
+
+                float weight = attraction.m_Appeal;
+
+                if (placed)
+                {
+                    weight /= 1f + math.distancesq(transform.m_Position, attraction.m_Position)
+                        / (kHalfDistance * kHalfDistance);
+                }
+
+                total += weight;
+
+                if (random.NextFloat(total) < weight)
+                {
+                    picked = i;
+                }
+            }
+
+            return picked;
+        }
+
         protected override void OnUpdate()
         {
             TourismOverhaulSetting settings = Mod.Settings;
@@ -334,13 +407,67 @@ namespace TourismOverhaul.Systems
                     + $"place and {m_Stats[kRefusedAlreadyThere]} were moved on from where they already "
                     + $"were, {m_Stats[kNowhereElse]} of them with nowhere else to go, and "
                     + $"{m_Stats[kFoundNothing]} searches found no attraction. {m_Stats[kNoRoute]} visitors had no "
-                    + $"route to the place their party chose.");
+                    + $"route to the place their party chose. {m_Stats[kSavedKept]} parties went back to their "
+                    + $"saved destination, and {m_Stats[kSavedMoved]} were moved on from it."
+                    + (busiest < 0 ? string.Empty : DescribeVisitors(m_Attractions[busiest].m_Building)));
             }
 
             for (int i = 0; i < m_Stats.Length; i++)
             {
                 m_Stats[i] = 0;
             }
+        }
+
+        /// <summary>
+        /// Who is on a building's visitor list, so a log shows which kind of visitor fills an
+        /// overfull place. Main thread, and only for the log line above.
+        /// </summary>
+        private string DescribeVisitors(Entity building)
+        {
+            if (!EntityManager.HasBuffer<LocationVisitor>(building))
+            {
+                return string.Empty;
+            }
+
+            DynamicBuffer<LocationVisitor> visitors = EntityManager.GetBuffer<LocationVisitor>(building, true);
+            int cruise = 0;
+            int withHotel = 0;
+            int withoutHotel = 0;
+            int sightseeing = 0;
+
+            for (int i = 0; i < visitors.Length; i++)
+            {
+                Entity citizen = visitors[i].m_Visitor;
+
+                if (!EntityManager.HasComponent<HouseholdMember>(citizen))
+                {
+                    continue;
+                }
+
+                sightseeing += EntityManager.HasComponent<AttendingMeeting>(citizen) ? 1 : 0;
+                Entity household = EntityManager.GetComponentData<HouseholdMember>(citizen).m_Household;
+
+                if (EntityManager.HasComponent<Components.CruisePassenger>(household))
+                {
+                    cruise++;
+                }
+                else if (EntityManager.HasComponent<TouristHousehold>(household))
+                {
+                    if (EntityManager.GetComponentData<TouristHousehold>(household).m_Hotel == Entity.Null)
+                    {
+                        withoutHotel++;
+                    }
+                    else
+                    {
+                        withHotel++;
+                    }
+                }
+            }
+
+            return $" On the busiest one's visitor list: {visitors.Length}, of them {withoutHotel} tourists "
+                + $"without a hotel, {withHotel} with one, {cruise} cruise passengers and "
+                + $"{visitors.Length - withoutHotel - withHotel - cruise} others; {sightseeing} are on a "
+                + "sightseeing trip.";
         }
 
         [BurstCompile]
@@ -549,18 +676,18 @@ namespace TourismOverhaul.Systems
 
                         if (m_Attractions[slot].HasRoom(party.Length))
                         {
-                            Hold(slot, party.Length);
+                            Hold(m_Attractions, slot, party.Length);
                             continue;
                         }
                     }
 
                     m_Stats[alreadyThere ? kRefusedAlreadyThere : kRefusedFull]++;
 
-                    int other = PickOther(here, party.Length, ref random);
+                    int other = PickOther(m_Attractions, ref m_Transforms, here, here, party.Length, ref random);
 
                     if (other >= 0)
                     {
-                        Hold(other, party.Length);
+                        Hold(m_Attractions, other, party.Length);
                         meeting.m_Target = m_Attractions[other].m_Building;
                     }
                     else
@@ -575,50 +702,6 @@ namespace TourismOverhaul.Systems
                     path.m_Destination = Entity.Null;
                     paths[i] = path;
                 }
-            }
-
-            private void Hold(int slot, int party)
-            {
-                Attraction attraction = m_Attractions[slot];
-                attraction.m_Visitors += party;
-                m_Attractions[slot] = attraction;
-            }
-
-            /// <summary>An attraction with room, at odds of its appeal times its nearness, or -1.</summary>
-            private int PickOther(Entity here, int party, ref Random random)
-            {
-                bool placed = m_Transforms.TryGetComponent(here, out Transform transform);
-                float total = 0f;
-                int picked = -1;
-
-                for (int i = 0; i < m_Attractions.Length; i++)
-                {
-                    Attraction attraction = m_Attractions[i];
-
-                    // One without a transform was demolished since the last rebuild.
-                    if (!attraction.m_Offered || attraction.m_Appeal <= 0 || attraction.m_Building == here
-                        || !attraction.HasRoom(party) || !m_Transforms.HasComponent(attraction.m_Building))
-                    {
-                        continue;
-                    }
-
-                    float weight = attraction.m_Appeal;
-
-                    if (placed)
-                    {
-                        weight /= 1f + math.distancesq(transform.m_Position, attraction.m_Position)
-                            / (kHalfDistance * kHalfDistance);
-                    }
-
-                    total += weight;
-
-                    if (random.NextFloat(total) < weight)
-                    {
-                        picked = i;
-                    }
-                }
-
-                return picked;
             }
         }
     }
