@@ -61,11 +61,18 @@ zero origin radius, but the search still failed from where arrivals stand — me
 several thousand from a rail line's city station, about one in five from a road connection, with
 valid hotels holding 2,520 free rooms. `TouristRebookSystem` had been booking every arrival before
 the search answered, which is why that never showed, and the visitors it booked reached their rooms
-by their own trips along the line. So an arrival at a served connection is booked into the hotel
-nearest where it enters the city — the line's city stop, or the road connection itself — and makes
-the journey by the game's own trip routing, transfers and all. The route search remains for when
-no room is free, and the rebooking pass now handles only guests already in the city whose hotel
+by their own trips. So an arrival at a served connection is booked into the hotel nearest where it
+enters the city — the line's city stop, or the road connection itself. The route search remains for
+when no room is free, and the rebooking pass now handles only guests already in the city whose hotel
 closed.
+
+**Arrivals ride the line.** Left to itself, the game does not tie a visitor's first trip to the line.
+Outside connections are joined off the map, so the cheapest way in can be round to a road and into a
+taxi, and `TripNeededSystem:1590` puts anyone whose route from a connection is only walking and taxis
+straight into the destination. `ArrivalJourneySystem` asks for the first trip's route just before the
+game would, without taxis and with money weighed at a tenth, as the game does for households moving
+in. With no such route, the game's own request follows. It also follows each visitor until they step
+off, which is where the arrival panel's figures come from.
 
 ### A2 — Congestion
 

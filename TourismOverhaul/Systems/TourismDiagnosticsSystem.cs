@@ -42,6 +42,7 @@ namespace TourismOverhaul.Systems
         private TouristDemandSystem m_DemandSystem;
         private TouristEconomySystem m_EconomySystem;
         private TouristRoutingSystem m_RoutingSystem;
+        private ArrivalJourneySystem m_Journeys;
         private HotelZoneSystem m_HotelZoneSystem;
 
         private int m_LastSpawnAttempts;
@@ -92,6 +93,7 @@ namespace TourismOverhaul.Systems
             m_DemandSystem = World.GetOrCreateSystemManaged<TouristDemandSystem>();
             m_EconomySystem = World.GetOrCreateSystemManaged<TouristEconomySystem>();
             m_RoutingSystem = World.GetOrCreateSystemManaged<TouristRoutingSystem>();
+            m_Journeys = World.GetOrCreateSystemManaged<ArrivalJourneySystem>();
             m_HotelZoneSystem = World.GetOrCreateSystemManaged<HotelZoneSystem>();
 
             m_TouristHouseholdQuery = GetEntityQuery(
@@ -467,6 +469,7 @@ namespace TourismOverhaul.Systems
                 DescribeSearchableHotels() + "\n" +
                 DescribeNoCustomers() + "\n" +
                 DescribeCohort() + "\n" +
+                m_Journeys.DescribeJourneys() + "\n" +
                 DescribeSpending() + "\n" +
                 DescribeLedger() + "\n" +
                 DescribeLodgingDemand() + "\n" +

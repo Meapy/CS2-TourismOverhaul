@@ -258,7 +258,7 @@ Source, full technical writeup and issue tracker: https://github.com/Meapy/CS2-T
   <Tag Value="Code Mod" />
 
   <ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-tourism-overhaul-fix-tourism.1937099/" />
-  <ModVersion Value="2.3.2" />
+  <ModVersion Value="2.3.3" />
   <GameVersion Value="1.7.*" />
 
   <!--
@@ -266,11 +266,17 @@ Source, full technical writeup and issue tracker: https://github.com/Meapy/CS2-T
     accumulating history here republishes every past release with every upload. The full record
     belongs in CHANGELOG.md.
   -->
-  <ChangeLog>2.3.2
+  <ChangeLog>2.3.3
 Fixed
-- Tourists without a hotel no longer keep refilling one park past its visitor capacity. They used to return to the same place on every sightseeing trip, however full it was, which could swamp a park near a busy ship terminal. They now go to another attraction with room.
+- Tourists sent to your city by air, sea or rail now ride the plane, ship or train in. Many used to skip the journey and appear straight in their hotel, so planes could land without a single tourist aboard.
+- Arrivals by mode now shows how visitors really came. Plane, Train and Sea count only visitors who rode one in; everyone else is under Road.
+- With Realistic Trips installed, tourists are no longer created twice.
+- The cruise line no longer shifts the update timing of the game's own systems.
 
-A park that is already packed needs a little time to clear: visitors leave as they move on.
+Changed
+- A line that leaves visitors waiting for hours is now sent fewer of them.
+
+Expect busier airports, harbours and stations. The Plane, Train and Sea figures may drop at first, because they used to include visitors who never made the trip.
   </ChangeLog>
 
   <ExternalLink Type="github" Url="https://github.com/Meapy/CS2-TourismOverhaul" />

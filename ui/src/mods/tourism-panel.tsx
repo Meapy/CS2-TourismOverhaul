@@ -162,10 +162,11 @@ export const TourismOverhaulRows = () => {
       <Row
         left={t("ArrivalsByMode", "Arrivals by mode")}
         right={`${arrivalsTotal.toLocaleString()} /mo.`}
-        tooltip="Visitors sent through each outside connection type over the last full month,
-                 counted in cims rather than travel parties. This is a flow, not a population: it
-                 counts everyone who came through the door across a whole month, where Tourists in
-                 city counts who is here right now. The two differ by the average length of stay."
+        tooltip="Visitors who came into the city over the last full month, by how they really came.
+                 Train, plane and sea count only visitors who rode one in; everyone else is under
+                 Road. Counted in cims rather than travel parties. This is a flow, not a
+                 population: it counts everyone who came through the door across a whole month,
+                 where Tourists in city counts who is here right now."
       />
       <Row
         left={t("Road", "Road")}

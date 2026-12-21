@@ -7,6 +7,29 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.3.3] — 2026-12-21
+
+### Fixed
+
+- Tourists sent to an air, sea or rail connection now travel in on the line that serves it. The game
+  let them go round to a road and take a taxi instead, and puts anyone who picks such a route straight
+  into their hotel, so planes could land with new residents aboard and no tourists. A visitor with no
+  route by the line still comes in the old way.
+- **Arrivals by mode** counts how visitors really came. Plane, Train and Sea used to include everyone
+  set down at such a connection, before they had travelled at all. They now count visitors who rode
+  one in and got off in the city; everyone else is under Road.
+- With Realistic Trips installed, tourists are no longer created twice. That mod runs its own copy of
+  the game's tourist spawner, which now stands down as the game's does, and turning **Replace native
+  spawner** off brings back only what was running before. Thanks to CrNet0.
+- The cruise line no longer shifts the update timing of the game's own systems, which could contribute
+  to a crash in a large playset. Thanks to CrNet0.
+
+### Changed
+
+- A line that leaves visitors waiting for more than three in-game hours is now sent fewer of them.
+- With diagnostic logging on, the daily breakdown lists visitors assigned to each kind of line, how
+  many boarded, how many got off in the city, and how many came in another way.
+
 ## [2.3.2] — 2026-12-21
 
 ### Fixed

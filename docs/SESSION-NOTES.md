@@ -1146,6 +1146,32 @@ room is free. Two lessons:
   search's origin made no difference, and the per-origin count settled it in one run: the origin was
   never the problem.
 
+## Reaching the hotel is not proof that anyone travelled
+
+The section above says booked arrivals reached their hotels along the line. They reached their hotels;
+that they rode anything was assumed. A player reported planes landing with no tourists on them while
+the panel showed 64% of arrivals by air (issue 30). From the source, not measured in a city:
+
+- `TripNeededSystem:1587-1612`: a citizen inside an outside connection whose route uses only walking
+  and taxis is moved straight into the destination. No body, no vehicle.
+- `OutsideConnectionSystem` joins neighbouring outside connections off the map, pedestrian nodes
+  included, so an air marker can have such a route: round to a road, then a taxi.
+- `CitizenUtils.GetPathfindWeights:87` weighs money at a tenth for households moving in and excludes
+  tourists, so a fare that a new resident ignores puts a tourist off the plane.
+
+`ArrivalJourneySystem` asks for the first route itself. The mechanics that make this safe without
+replacing `TripNeededSystem`: it leaves a citizen alone while their `PathInformation` is pending and
+uses the answer whoever asked for it, so a request can be put in first, at the same interval and
+ordered before it. A trip is taken up in two steps, `Target` one update and the route request the
+next, so the request has to go in at the first step. To refuse an answer, mark it pending again and
+remove it through the command buffer; with the `Target` still there the game asks its own way.
+
+Nobody can be stuck at a stop: `ResidentAISystem:1633` and `:3104` give up on a line once the wait
+timer reaches 5,000, about five in-game hours, and look for a route without public transport.
+
+To check in a city: turn on diagnostic logging and read the "arrivals along a line" row. Boarded and
+got off should follow assigned, and "came in another way" should be small.
+
 ## A company's capacity is also how the game decides to build more of it
 
 `ServiceCompanyData.m_MaxService` looks like a per-company tuning knob — a production ceiling, and
