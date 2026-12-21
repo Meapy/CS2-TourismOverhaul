@@ -7,6 +7,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [2.3.2] — 2026-12-21
+
+### Fixed
+
+- Tourists without a hotel no longer keep refilling one park past its capacity. Each such household
+  remembers one attraction and every sightseeing trip went straight back to it, without the search
+  that 2.3.1 checks for room, so a park beside a busy terminal could still overfill. Those trips now
+  follow the same limit, and a party whose place is full goes to another attraction with room.
+
+### Changed
+
+- With diagnostic logging on, the attraction capacity line also says who is on the busiest place's
+  visitor list, and how many parties were moved on from a saved destination.
+
 ## [2.3.1] — 2026-12-16
 
 ### Fixed

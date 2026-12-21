@@ -1226,3 +1226,23 @@ others with none. Found by reading the 1.7 code, not measured in a running city.
 
 `AttractionCapacitySystem` logs what it refused with diagnostic logging on. If parks still overfill, a
 low "refused a full place" count means the visitors come by another route.
+
+## A sightseeing trip does not always search
+
+Reported on 2.3.1: a 1x6 canopy park near a passenger ship terminal at 1,515 / 300, after a quiet
+spell. The gap below was found by reading the code; that it caused that crowd is inferred.
+
+- `AddMeetingSystem` (`TravelJob`) copies a tourist household's `Target` into `CoordinatedMeeting`
+  when the household has no hotel. The meeting starts with a destination, so there is no search answer
+  for `AttractionCapacitySystem` to refuse.
+- That `Target` is whatever the hotel search settled on when no room was reachable, usually the
+  nearest attraction. `TouristHouseholdBehaviorSystem:58-66` keeps it while the building stands.
+- `SavedDestinationSystem` checks these in `Modification3`. The meeting is created in `Modification1`
+  and its attendees filled in `Modification2`, both in the same frame, and `EventPrefab` gives it
+  `Created`. A check in the simulation phase would race `MeetingSystem`, which moves a meeting with a
+  target on to `Traveling` within 16 frames.
+
+Still open: the game's leisure search stops at twice capacity but counts only visitors already there,
+so a ship unloading can overshoot it. The capacity log line now splits the busiest place's visitors
+into tourists with and without a hotel, cruise passengers and others. Many cruise passengers, few of
+them sightseeing, would point there.

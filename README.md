@@ -115,6 +115,10 @@ answered with the building it is already in: `TripNeededSystem` drops that trip 
 meeting a target, so the household searched again from the same park. The count covers visitors
 present and on the way.
 
+Not every trip searches. For a household without a hotel, `AddMeetingSystem` starts the meeting with
+the household's saved `Target`, so it went back to one attraction however full it was.
+`SavedDestinationSystem` checks those meetings in the frame they are created, against the same counts.
+
 Deciding who is standing in a park is a lane fact (`CreatureLaneFlags.Hangaround | EndReached`):
 `ResidentFlags.Arrived` is never set for group members, and `Divert` is removed on arrival.
 

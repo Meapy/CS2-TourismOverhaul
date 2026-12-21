@@ -258,7 +258,7 @@ Source, full technical writeup and issue tracker: https://github.com/Meapy/CS2-T
   <Tag Value="Code Mod" />
 
   <ForumLink Value="https://forum.paradoxplaza.com/forum/threads/mod-tourism-overhaul-fix-tourism.1937099/" />
-  <ModVersion Value="2.3.1" />
+  <ModVersion Value="2.3.2" />
   <GameVersion Value="1.7.*" />
 
   <!--
@@ -266,16 +266,11 @@ Source, full technical writeup and issue tracker: https://github.com/Meapy/CS2-T
     accumulating history here republishes every past release with every upload. The full record
     belongs in CHANGELOG.md.
   -->
-  <ChangeLog>2.3.1
+  <ChangeLog>2.3.2
 Fixed
-- Parks and attractions no longer fill far past their visitor capacity with sightseeing tourists. A full place now turns sightseers away, and they go to another attraction with room.
-- Sightseers no longer get held at one park instead of sleeping, shopping or moving on.
-- Tourists without a hotel no longer keep going back to the same full attraction.
+- Tourists without a hotel no longer keep refilling one park past its visitor capacity. They used to return to the same place on every sightseeing trip, however full it was, which could swamp a park near a busy ship terminal. They now go to another attraction with room.
 
-Added
-- Reset all settings button, at the bottom of the settings page.
-
-Cities that are already overcrowded need a little time: visitors leave the packed parks as they move on.
+A park that is already packed needs a little time to clear: visitors leave as they move on.
   </ChangeLog>
 
   <ExternalLink Type="github" Url="https://github.com/Meapy/CS2-TourismOverhaul" />
