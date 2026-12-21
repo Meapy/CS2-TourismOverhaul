@@ -17,6 +17,8 @@ namespace TourismOverhaul.Components
     /// Carrying the mode on the household instead lets the count happen when the household is
     /// actually given citizens, so the panel reports visitors who arrived rather than attempts that
     /// were made. The component is removed once counted, which is also what marks it as counted.
+    /// Visitors set down at a line's connection get <see cref="InboundVisitor"/> in its place, and
+    /// are counted when they come in.
     ///
     /// Serialized because a household can be created just before a save and initialised just after.
     /// </summary>

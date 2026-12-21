@@ -175,6 +175,12 @@ namespace TourismOverhaul
             updateSystem.UpdateAfter<AttractionCrowdingSystem, Game.Simulation.AttractionSystem>(
                 SystemUpdatePhase.GameSimulation);
 
+            // Sends visitors set down at a rail, air or sea connection in along its line, and counts
+            // how each really came. Before TripNeededSystem, at its interval, so that the route is
+            // asked for here first and the answer is seen before the game acts on it.
+            updateSystem.UpdateBefore<ArrivalJourneySystem, Game.Simulation.TripNeededSystem>(
+                SystemUpdatePhase.GameSimulation);
+
             // Refuses sightseeing trips to a full attraction, or to the one the visitors are already
             // in, and sends them to another. Ordered before TripNeededSystem, at its interval, so it
             // sees each search's answer before the game acts on it.

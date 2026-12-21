@@ -47,6 +47,7 @@ namespace TourismOverhaul.Systems
         private const float kLogThreshold = 0.05f;
 
         private ArrivalConnectionCache m_Connections;
+        private ArrivalJourneySystem m_Journeys;
         private EntityQuery m_DemandParameterQuery;
         private EntityQuery m_ArrivingTouristQuery;
 
@@ -74,6 +75,7 @@ namespace TourismOverhaul.Systems
             // The connections the spawner will search, and what each can deliver. Shared with the
             // spawner and the target search; see ArrivalConnectionCache.
             m_Connections = World.GetOrCreateSystemManaged<ArrivalConnectionCache>();
+            m_Journeys = World.GetOrCreateSystemManaged<ArrivalJourneySystem>();
 
             m_DemandParameterQuery = GetEntityQuery(ComponentType.ReadWrite<DemandParameterData>());
 
@@ -254,6 +256,8 @@ namespace TourismOverhaul.Systems
         /// Tourists still waiting at each connection, divided by the number of connections serving
         /// that type — so three airports absorb three times the traffic before air is throttled.
         ///
+        /// Visitors who have waited hours to board a line count against that line's type.
+        ///
         /// A connection serving several types (road and rail, say) contributes its backlog to each
         /// of them, since there is no way to attribute a waiting tourist to one mode.
         /// </summary>
@@ -261,7 +265,8 @@ namespace TourismOverhaul.Systems
             NativeParallelHashMap<Entity, OutsideConnectionTransferType> connectionTypes,
             int4 connectionCounts)
         {
-            int4 waiting = int4.zero;
+            // A line that cannot carry the visitors it is sent leaves them waiting at its stop.
+            int4 waiting = m_Journeys.HeldUp;
 
             // Read on the main thread, so wait for the jobs writing it, and only those. Without
             // this the chunk walk below raced whatever job was writing CurrentBuilding.

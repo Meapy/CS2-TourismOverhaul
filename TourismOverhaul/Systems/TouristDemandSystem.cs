@@ -140,6 +140,7 @@ namespace TourismOverhaul.Systems
         /// <summary>The spawners this system turned off, and only those: what to turn back on.</summary>
         private readonly List<ComponentSystemBase> m_StoodDownSpawners = new List<ComponentSystemBase>();
         private HotelWelcomeSystem m_WelcomeSystem;
+        private ArrivalJourneySystem m_Journeys;
 
         private bool m_NativeSpawnerDisabled;
 
@@ -199,9 +200,11 @@ namespace TourismOverhaul.Systems
         /// month, where CurrentTourists counts who is standing in the city right now. The two
         /// differ by the average length of stay and are not expected to be close.
         ///
-        /// Counted on conversion, once a dispatched household has actually been given citizens.
-        /// Anything the game discards before that is never counted, so this is visitors confirmed
-        /// rather than arrivals sent.
+        /// Counted by how they really came. Train, air and ship are visitors who stepped off one in
+        /// the city, as ArrivalJourneySystem saw it; one assigned to a line who came in without
+        /// riding it is under road. Road arrivals are counted once their household has been given
+        /// citizens, so nothing the game discards before that is counted, and cruise passengers
+        /// likewise, under ship.
         ///
         /// A trailing window, not a calendar bucket: this is everyone who came through the door
         /// over the last in-game month, ending now. See AdvanceArrivalWindow.
@@ -304,6 +307,7 @@ namespace TourismOverhaul.Systems
             m_EndFrameBarrier = World.GetOrCreateSystemManaged<EndFrameBarrier>();
             m_NativeSpawnSystem = World.GetOrCreateSystemManaged<TouristSpawnSystem>();
             m_WelcomeSystem = World.GetOrCreateSystemManaged<HotelWelcomeSystem>();
+            m_Journeys = World.GetOrCreateSystemManaged<ArrivalJourneySystem>();
 
             // Household prefabs to spawn from.
             //
@@ -1101,6 +1105,12 @@ namespace TourismOverhaul.Systems
                 m_Census[Census.Arrivals + 1],
                 m_Census[Census.Arrivals + 2],
                 m_Census[Census.Arrivals + 3]);
+            arrivals += m_Journeys.TakeArrivals();
+            m_Journeys.AddAssigned(new int4(
+                0,
+                m_Census[Census.Assigned + 1],
+                m_Census[Census.Assigned + 2],
+                m_Census[Census.Assigned + 3]));
             m_ThisMonthArrivals += arrivals;
             m_BucketAccumulator += arrivals;
 
@@ -1118,7 +1128,10 @@ namespace TourismOverhaul.Systems
             public const int Arrivals = 3;
             public const int LeakedRemoved = 7;
             public const int HotelRoomsOccupied = 8;
-            public const int Length = 9;
+
+            /// <summary>Four slots, as Arrivals: set down at a line's connection, not in the city yet.</summary>
+            public const int Assigned = 9;
+            public const int Length = 13;
         }
 
         /// <summary>
@@ -1157,6 +1170,7 @@ namespace TourismOverhaul.Systems
                     m_EntityType = GetEntityTypeHandle(),
                     m_ModeType = GetComponentTypeHandle<Components.ArrivalMode>(isReadOnly: true),
                     m_CitizenType = citizenType,
+                    m_CruiseType = GetComponentTypeHandle<Components.CruisePassenger>(isReadOnly: true),
                     m_CommandBuffer = m_EndFrameBarrier.CreateCommandBuffer(),
                     m_Census = m_Census,
                 }.Schedule(m_ArrivedQuery, job);
@@ -1234,7 +1248,9 @@ namespace TourismOverhaul.Systems
         }
 
         /// <summary>
-        /// Counts households that have now been given citizens, then forgets their arrival mode.
+        /// Counts households that have now been given citizens, then forgets their arrival mode. Those
+        /// set down at a line's connection are still at the map edge, so they are not counted here
+        /// but handed to ArrivalJourneySystem, which counts them once they are in the city.
         ///
         /// This is what makes the arrivals figure mean "visitors who arrived" rather than "attempts
         /// that were made". A household that is dispatched and then discarded before initialisation
@@ -1250,6 +1266,7 @@ namespace TourismOverhaul.Systems
             [ReadOnly] public EntityTypeHandle m_EntityType;
             [ReadOnly] public ComponentTypeHandle<Components.ArrivalMode> m_ModeType;
             [ReadOnly] public BufferTypeHandle<HouseholdCitizen> m_CitizenType;
+            [ReadOnly] public ComponentTypeHandle<Components.CruisePassenger> m_CruiseType;
             public EntityCommandBuffer m_CommandBuffer;
             public NativeArray<int> m_Census;
 
@@ -1265,6 +1282,9 @@ namespace TourismOverhaul.Systems
                 NativeArray<Components.ArrivalMode> modes = chunk.GetNativeArray(ref m_ModeType);
                 BufferAccessor<HouseholdCitizen> citizens = chunk.GetBufferAccessor(ref m_CitizenType);
 
+                // The voyage system brings these ashore itself.
+                bool cruise = chunk.Has(ref m_CruiseType);
+
                 for (int i = 0; i < entities.Length; i++)
                 {
                     int occupants = citizens[i].Length;
@@ -1278,7 +1298,21 @@ namespace TourismOverhaul.Systems
                     // RecordArrival's mapping: 1 rail, 2 air, 3 sea, anything else road.
                     byte mode = modes[i].m_Mode;
                     int slot = mode >= 1 && mode <= 3 ? mode : 0;
-                    m_Census[Census.Arrivals + slot] += occupants;
+
+                    if (slot == 0 || cruise)
+                    {
+                        m_Census[Census.Arrivals + slot] += occupants;
+                    }
+                    else
+                    {
+                        m_Census[Census.Assigned + slot] += occupants;
+
+                        for (int j = 0; j < occupants; j++)
+                        {
+                            m_CommandBuffer.AddComponent(
+                                citizens[i][j].m_Citizen, new Components.InboundVisitor { m_Mode = mode });
+                        }
+                    }
 
                     m_CommandBuffer.RemoveComponent<Components.ArrivalMode>(entities[i]);
                 }
